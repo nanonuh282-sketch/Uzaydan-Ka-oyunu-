@@ -1,0 +1,421 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<title>Uzaydan Kaçış</title>
+
+<style>
+
+body{
+  margin:0;
+  overflow:hidden;
+  background:black;
+}
+
+canvas{
+  display:block;
+}
+
+</style>
+
+</head>
+
+<body>
+
+<canvas id="game"></canvas>
+
+<script>
+
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+
+canvas.width = window.innerWidth;
+canvas.height = window.innerHeight;
+
+// RENK
+let shipColor = prompt(
+  "Renk seç: blue red green yellow purple",
+  "cyan"
+);
+
+if(!shipColor){
+  shipColor = "cyan";
+}
+
+// OYUNCU
+const player = {
+
+  x:100,
+  y:200,
+
+  width:120,
+  height:70,
+
+  speed:7
+};
+
+const keys = {};
+
+let bullets = [];
+let enemies = [];
+let ammoBoxes = [];
+
+let score = 0;
+
+let ammo = 5;
+const maxAmmo = 5;
+
+let gameOver = false;
+
+// TUŞLAR
+window.addEventListener("keydown",(e)=>{
+
+  keys[e.key] = true;
+
+  // SPACE
+  if(e.code === "Space"){
+
+    if(ammo > 0 && !gameOver){
+
+      bullets.push({
+
+        x:player.x + 100,
+        y:player.y + 30,
+
+        width:35,
+        height:12,
+
+        speed:12
+      });
+
+      ammo--;
+    }
+  }
+
+  // RESET
+  if(e.key === "r" && gameOver){
+    restartGame();
+  }
+});
+
+window.addEventListener("keyup",(e)=>{
+  keys[e.key] = false;
+});
+
+// DÜŞMAN
+function createEnemy(){
+
+  enemies.push({
+
+    x:canvas.width,
+
+    y:Math.random() * (canvas.height - 100),
+
+    width:100,
+    height:70,
+
+    speed:4
+  });
+}
+
+// DÜŞMAN DOĞUR
+setInterval(()=>{
+
+  if(!gameOver){
+    createEnemy();
+  }
+
+},1000);
+
+// UPDATE
+function update(){
+
+  if(gameOver) return;
+
+  // HAREKET
+  if(keys["ArrowUp"]) player.y -= player.speed;
+  if(keys["ArrowDown"]) player.y += player.speed;
+  if(keys["ArrowLeft"]) player.x -= player.speed;
+  if(keys["ArrowRight"]) player.x += player.speed;
+
+  // SINIR
+  if(player.x < 0) player.x = 0;
+  if(player.y < 0) player.y = 0;
+
+  if(player.x + player.width > canvas.width){
+    player.x = canvas.width - player.width;
+  }
+
+  if(player.y + player.height > canvas.height){
+    player.y = canvas.height - player.height;
+  }
+
+  // MERMİLER
+  bullets.forEach((bullet,bulletIndex)=>{
+
+    bullet.x += bullet.speed;
+
+    if(bullet.x > canvas.width){
+      bullets.splice(bulletIndex,1);
+    }
+  });
+
+  // DÜŞMANLAR
+  enemies.forEach((enemy,enemyIndex)=>{
+
+    enemy.x -= enemy.speed;
+
+    // ÇARPIŞMA
+    if(
+
+      player.x < enemy.x + enemy.width &&
+      player.x + player.width > enemy.x &&
+      player.y < enemy.y + enemy.height &&
+      player.y + player.height > enemy.y
+
+    ){
+      gameOver = true;
+    }
+
+    // MERMİ ÇARPIŞMASI
+    bullets.forEach((bullet,bulletIndex)=>{
+
+      if(
+
+        bullet.x < enemy.x + enemy.width &&
+        bullet.x + bullet.width > enemy.x &&
+        bullet.y < enemy.y + enemy.height &&
+        bullet.y + bullet.height > enemy.y
+
+      ){
+
+        // MERMİ KUTUSU
+        ammoBoxes.push({
+
+          x:enemy.x,
+          y:enemy.y,
+
+          size:30
+        });
+
+        enemies.splice(enemyIndex,1);
+        bullets.splice(bulletIndex,1);
+
+        score += 10;
+      }
+    });
+
+    // SOLDAN ÇIKTI
+    if(enemy.x + enemy.width < 0){
+      enemies.splice(enemyIndex,1);
+    }
+  });
+
+  // MERMİ KUTUSU TOPLAMA
+  ammoBoxes.forEach((box,index)=>{
+
+    if(
+
+      player.x < box.x + box.size &&
+      player.x + player.width > box.x &&
+      player.y < box.y + box.size &&
+      player.y + player.height > box.y
+
+    ){
+
+      if(ammo < maxAmmo){
+        ammo++;
+      }
+
+      ammoBoxes.splice(index,1);
+    }
+  });
+}
+
+// OYUNCU GEMİSİ
+function drawPlayer(){
+
+  ctx.fillStyle = shipColor;
+
+  ctx.beginPath();
+
+  ctx.moveTo(player.x,player.y + 35);
+  ctx.lineTo(player.x + 40,player.y);
+  ctx.lineTo(player.x + 120,player.y + 35);
+  ctx.lineTo(player.x + 40,player.y + 70);
+
+  ctx.closePath();
+
+  ctx.fill();
+
+  // CAM
+  ctx.fillStyle = "white";
+
+  ctx.beginPath();
+
+  ctx.arc(
+    player.x + 55,
+    player.y + 35,
+    10,
+    0,
+    Math.PI * 2
+  );
+
+  ctx.fill();
+}
+
+// DÜŞMAN GEMİSİ
+function drawEnemies(){
+
+  enemies.forEach((enemy)=>{
+
+    ctx.fillStyle = "red";
+
+    ctx.beginPath();
+
+    ctx.moveTo(enemy.x + 100,enemy.y + 35);
+    ctx.lineTo(enemy.x + 60,enemy.y);
+    ctx.lineTo(enemy.x,enemy.y + 35);
+    ctx.lineTo(enemy.x + 60,enemy.y + 70);
+
+    ctx.closePath();
+
+    ctx.fill();
+  });
+}
+
+// MERMİLER
+function drawBullets(){
+
+  bullets.forEach((bullet)=>{
+
+    ctx.fillStyle = "yellow";
+
+    ctx.fillRect(
+      bullet.x,
+      bullet.y,
+      bullet.width,
+      bullet.height
+    );
+  });
+}
+
+// MERMİ KUTULARI
+function drawAmmoBoxes(){
+
+  ammoBoxes.forEach((box)=>{
+
+    ctx.fillStyle = "lime";
+
+    ctx.fillRect(
+      box.x,
+      box.y,
+      box.size,
+      box.size
+    );
+
+    ctx.fillStyle = "black";
+
+    ctx.font = "22px Arial";
+
+    ctx.fillText(
+      "+",
+      box.x + 8,
+      box.y + 22
+    );
+  });
+}
+
+// UI
+function drawUI(){
+
+  ctx.fillStyle = "white";
+
+  ctx.font = "30px Arial";
+
+  ctx.fillText(
+    "Skor: " + score,
+    20,
+    40
+  );
+
+  ctx.fillText(
+    "Mermi: " + ammo,
+    20,
+    80
+  );
+}
+
+// GAME OVER
+function drawGameOver(){
+
+  ctx.fillStyle = "white";
+
+  ctx.font = "70px Arial";
+
+  ctx.fillText(
+    "GAME OVER",
+    canvas.width / 2 - 220,
+    canvas.height / 2
+  );
+
+  ctx.font = "30px Arial";
+
+  ctx.fillText(
+    "R bas yeniden başla",
+    canvas.width / 2 - 150,
+    canvas.height / 2 + 60
+  );
+}
+
+// ÇİZ
+function draw(){
+
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+
+  drawPlayer();
+  drawEnemies();
+  drawBullets();
+  drawAmmoBoxes();
+  drawUI();
+
+  if(gameOver){
+    drawGameOver();
+  }
+}
+
+// RESET
+function restartGame(){
+
+  bullets = [];
+  enemies = [];
+  ammoBoxes = [];
+
+  score = 0;
+
+  ammo = 5;
+
+  player.x = 100;
+  player.y = 200;
+
+  gameOver = false;
+}
+
+// LOOP
+function gameLoop(){
+
+  update();
+  draw();
+
+  requestAnimationFrame(gameLoop);
+}
+
+gameLoop();
+
+</script>
+
+</body>
+</html>
